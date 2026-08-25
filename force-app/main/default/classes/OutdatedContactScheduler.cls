@@ -4,5 +4,5 @@ public class OutdatedContactScheduler implements Schedulable {
         OutdatedContactService.processOutdatedContacts();
     }
 
-    // System.schedule('Outdated Contacts Daily Job', '0 0 9 * * ?',тnew OutdatedContactScheduler());
+    // System.schedule('Outdated Contacts Daily Job', '0 0 9 * * ?', new OutdatedContactScheduler());
 }
