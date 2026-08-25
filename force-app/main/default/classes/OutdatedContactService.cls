@@ -1,41 +1,49 @@
 public with sharing class OutdatedContactService {
 
-    public static List<Contact> getOutdatedContacts() {
-        return [
-            SELECT Name, OwnerId, Owner.Email, Owner.Name
+    
+    private static List<Contact> getOutdatedContacts() {
+        return [SELECT Name, OwnerId, Owner.Email
             FROM Contact
-            WHERE IsOutdated__c = true
-        ];
+            WHERE (Is_Outdated__c = true AND Owner.Email != null)];
     }
 
-    public static Map<Id, List<Contact>> groupByOwner(List<Contact> contacts) {
-        Map<Id, List<Contact>> contactsByOwner = new Map<Id, List<Contact>>();
+    private static Map<Id, List<Contact>> groupByOwner(List<Contact> contacts) {
+        Map<Id, List<Contact>> result = new Map<Id, List<Contact>>();
         for (Contact con : contacts) {
-            if (!contactsByOwner.containsKey(con.OwnerId)) {
-                contactsByOwner.put(con.OwnerId, new List<Contact>());
+            if (!result.containsKey(con.OwnerId)) {
+                result.put(con.OwnerId, new List<Contact>());
             }
-            contactsByOwner.get(con.OwnerId).add(con);
+            result.get(con.OwnerId).add(con);
         }
-        return contactsByOwner;
+        return result;
     }
 
-    public static String buildEmailBody(List<Contact> contacts) {
-
-        return null;
+    private static String buildEmailBody(List<Contact> contacts) {
+        String baseUrl = URL.getOrgDomainUrl().toExternalForm();
+        String body = 'Contacts that need review:<br/><br/>';
+        for (Contact con : contacts) {
+            body += 'Contact <a href="' + baseUrl + '/' + con.Id + '">' + con.Name + '</a><br/>';
+        }
+        return body;
     }
 
-    public static void sendEmail(String ownerEmail, String body) {
-       
+    private static void sendEmail(String email, String body) {
+        Messaging.SingleEmailMessage mail = new Messaging.SingleEmailMessage();
+        mail.setToAddresses(new String[]{ email });
+        mail.setSubject('The list of possible outdated Contacts that needs review!');
+        mail.setHtmlBody(body);
+        mail.setSaveAsActivity(false);
+        Messaging.sendEmail(new Messaging.SingleEmailMessage[]{ mail });
     }
 
     public static void processOutdatedContacts() {
-        List<Contact> outdatedContacts = getOutdatedContacts();
-        Map<Id, List<Contact>> contactsByOwner = groupByOwner(outdatedContacts);
-
+        List<Contact> contacts = getOutdatedContacts();
+        if (contacts.isEmpty()) return;
+        Map<Id, List<Contact>> contactsByOwner = groupByOwner(contacts);
         for (Id ownerId : contactsByOwner.keySet()) {
-
-
-
+            List<Contact> ownerContacts = contactsByOwner.get(ownerId);
+            String body = buildEmailBody(ownerContacts);
+            sendEmail(ownerContacts[0].Owner.Email, body);
         }
     }
 }
